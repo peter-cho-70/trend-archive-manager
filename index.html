@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub 트렌드 아카이브 매니저</title>
+<style>
+:root{color-scheme:light;--brand:#2E5AAC;--brand2:#1F3A6E;--bg:#f5f7fb;--card:#fff;--line:#e3e9f2;--muted:#6b7686;--ink:#1a2230;--accent:#eef3fb;--gold:#e8a628;--green:#2e9e5b;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",Segoe UI,sans-serif;font-size:14px;line-height:1.55}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top .brand{font-weight:800;color:var(--brand);font-size:16px;margin-right:auto}
+.top .meta{font-size:12px;color:var(--muted)}
+button,label.btn{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--brand2);border-radius:8px;padding:6px 12px;cursor:pointer;transition:.12s}
+button:hover,label.btn:hover{background:var(--brand);color:#fff;border-color:var(--brand)}
+#file{display:none}
+.wrap{max-width:1040px;margin:16px auto;padding:0 18px 70px}
+.tabs{display:flex;gap:6px;margin:6px 0 16px;flex-wrap:wrap}
+.tab{padding:8px 15px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;font-weight:600;font-size:13px}
+.tab.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:720px){.cards{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 15px}
+.stat .n{font-size:26px;font-weight:800;color:var(--brand)}
+.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:14px}
+.panel h3{margin:0 0 12px;font-size:15px;color:var(--brand2)}
+.bar{display:flex;align-items:center;gap:10px;margin:7px 0}
+.bar .lab{width:130px;font-size:12.5px;color:var(--ink);flex-shrink:0}
+.bar .track{flex:1;background:var(--accent);border-radius:6px;height:16px;overflow:hidden}
+.bar .fill{height:100%;background:var(--brand);border-radius:6px}
+.bar .v{width:34px;text-align:right;font-size:12px;color:var(--muted)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+input[type=search],select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input[type=search]{flex:1;min-width:180px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+th:hover{color:var(--brand)}
+.repo{font-weight:700;color:var(--brand2)}
+.repo a{color:var(--brand2);text-decoration:none}
+.repo a:hover{text-decoration:underline}
+.desc{color:var(--muted);font-size:12.5px;margin-top:2px}
+.chip{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:20px;background:var(--accent);color:var(--brand);font-weight:600;white-space:nowrap}
+.lang{font-size:11.5px;color:var(--muted)}
+.stars{font-weight:700;white-space:nowrap}
+.rise{color:var(--green);font-size:11px;font-weight:700}
+.seen{color:var(--gold);font-size:11px;font-weight:700}
+.fav{cursor:pointer;font-size:17px;line-height:1;background:none;border:none;padding:0;color:#cfd8e6}
+.fav.on{color:var(--gold)}
+.note{width:100%;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:5px 7px;margin-top:5px;resize:vertical;min-height:0;height:30px;color:var(--ink)}
+.note:focus{border-color:var(--brand);outline:none}
+.tl .item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.tl .date{font-weight:800;color:var(--brand);font-size:15px}
+.tl .hl{color:var(--ink);font-size:13px;margin:6px 0 10px;padding:8px 12px;background:var(--accent);border-radius:8px}
+.tl ul{margin:6px 0;padding-left:18px}
+.tl li{margin:3px 0;font-size:13px}
+.tl .ideas li{color:var(--brand2)}
+.empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:13px}
+.drop.hover{outline:3px dashed var(--brand);outline-offset:-6px}
+.hidden{display:none}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+.readme-btn{font-size:11px;padding:2px 8px;margin-top:4px}
+.modal-back{display:none;position:fixed;inset:0;background:rgba(20,26,40,.55);z-index:50;padding:24px 14px;overflow-y:auto}
+.modal-back.show{display:block}
+.modal{max-width:720px;margin:0 auto;background:var(--card);border-radius:14px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.modal-head b{color:var(--brand2);font-size:15px;flex:1;word-break:break-all}
+.modal-close{background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;padding:0 4px}
+.modal-note{font-size:12px;color:var(--muted);margin-bottom:10px}
+.readme-body{white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;max-height:60vh;overflow-y:auto;background:var(--accent);border-radius:8px;padding:14px 16px;color:var(--ink)}
+</style>
+</head>
+<body class="drop">
+<div class="top">
+  <span class="brand">📊 GitHub 트렌드 아카이브</span>
+  <span class="meta" id="meta"></span>
+  <label class="btn" for="file">📂 Assistant-Data/github/archive.json 불러오기</label>
+  <input type="file" id="file" accept=".json">
+</div>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab active" data-t="dash">대시보드</div>
+    <div class="tab" data-t="repos">저장소</div>
+    <div class="tab" data-t="tl">주간 타임라인</div>
+    <div class="tab" data-t="fav">⭐ 즐겨찾기·메모</div>
+  </div>
+
+  <!-- 대시보드 -->
+  <section id="dash">
+    <div class="cards">
+      <div class="stat"><div class="n" id="s-dig">0</div><div class="l">누적 다이제스트</div></div>
+      <div class="stat"><div class="n" id="s-repo">0</div><div class="l">추적 중인 저장소</div></div>
+      <div class="stat"><div class="n" id="s-rise">0</div><div class="l">재등장(추세) 저장소</div></div>
+      <div class="stat"><div class="n" id="s-fav">0</div><div class="l">내 즐겨찾기</div></div>
+    </div>
+    <div class="panel">
+      <h3>주제별 저장소 분포</h3>
+      <div id="catbars"></div>
+    </div>
+    <div class="panel">
+      <h3>최신 아이디어 힌트</h3>
+      <ul id="latestideas" class="tl"></ul>
+    </div>
+  </section>
+
+  <!-- 저장소 -->
+  <section id="repos" class="hidden">
+    <div class="controls">
+      <input type="search" id="q" placeholder="저장소·설명 검색…">
+      <select id="cat"><option value="">전체 주제</option></select>
+      <select id="sort">
+        <option value="stars">별 많은 순</option>
+        <option value="name">이름순</option>
+        <option value="first">처음 등장 순</option>
+        <option value="seen">재등장 많은 순</option>
+      </select>
+      <label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px"><input type="checkbox" id="onlyfav"> 즐겨찾기만</label>
+    </div>
+    <div class="panel" style="padding:0;overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th style="width:34px"></th><th data-s="name">저장소</th><th style="width:70px">언어</th>
+          <th data-s="stars" style="width:80px">별</th><th style="width:120px">주제</th><th style="width:110px">이력</th>
+        </tr></thead>
+        <tbody id="rrows"></tbody>
+      </table>
+      <div class="empty hidden" id="rempty">검색 결과가 없습니다.</div>
+    </div>
+  </section>
+
+  <!-- 타임라인 -->
+  <section id="tl" class="hidden">
+    <div class="tl" id="tlbody"></div>
+  </section>
+
+  <!-- 즐겨찾기 -->
+  <section id="fav" class="hidden">
+    <div class="panel">
+      <h3>⭐ 즐겨찾기 & 메모</h3>
+      <div id="favbody"></div>
+    </div>
+  </section>
+
+  <div class="hint">💡 매주 수·토 비서가 <b>archive.json</b>에 새 다이제스트를 추가하면, 이 파일을 다시 불러와 추세를 계속 추적할 수 있어요. 즐겨찾기·메모는 이 브라우저에 저장됩니다.</div>
+</div>
+
+<div class="modal-back" id="readmeBack">
+  <div class="modal">
+    <div class="modal-head">
+      <b id="readmeTitle"></b>
+      <button class="btn" id="readmeCopy">📋 복사</button>
+      <a id="readmeGithub" href="#" target="_blank" rel="noopener" class="btn" style="text-decoration:none">GitHub에서 열기</a>
+      <button class="modal-close" id="readmeClose">✕</button>
+    </div>
+    <div class="modal-note">원문(영어) 그대로 보여줘요. 번역이 필요하면 브라우저의 "이 페이지 번역하기" 기능을 써주세요.</div>
+    <div class="readme-body" id="readmeBody">불러오는 중…</div>
+  </div>
+</div>
+
+<script>
+/* ===== 기본 시드 데이터 (standalone 동작용) ===== */
+const SEED=[{"schema_version":"1.0","source":"github","type":"weekly-digest","date":"2026-07-19","generated_by":"claude-cowork","summary":"흐름은 뚜렷하게 AI 코딩 에이전트와 스킬. xAI가 자체 코딩 에이전트(grok-build)를 공개했고, Codex·Claude용 스킬/가이드 저장소가 대거 등장. 소비자 PC에서 초대형 LLM을 돌리는 로컬 추론과, AI 에이전트를 외부 서비스에 연결하는 인프라도 부상.","items":[{"id":"xai-org/grok-build","name":"grok-build","url":"https://github.com/xai-org/grok-build","category":"AI 에이전트·코딩도구","lang":"Rust","desc":"xAI의 코딩 에이전트 하네스 + 풀스크린 인터랙티브 TUI","metric":{"name":"stars","value":19733},"tags":[]},{"id":"JustVugg/colibri","name":"colibri","url":"https://github.com/JustVugg/colibri","category":"로컬 LLM·모델","lang":"C","desc":"25GB RAM 소비자 PC에서 744B MoE 모델(GLM-5.2) 구동, 순수 C·의존성 0","metric":{"name":"stars","value":16299},"tags":[]},{"id":"langchain-ai/openwiki","name":"openwiki","url":"https://github.com/langchain-ai/openwiki","category":"AI 에이전트·코딩도구","lang":"TypeScript","desc":"코드베이스용 에이전트 문서를 자동 생성·유지하는 CLI","metric":{"name":"stars","value":12380},"tags":[]},{"id":"Fei-Away/Codex-Dream-Skin","name":"Codex-Dream-Skin","url":"https://github.com/Fei-Away/Codex-Dream-Skin","category":"AI 에이전트·코딩도구","lang":"JavaScript","desc":"Codex용 UI 스킨/스킬","metric":{"name":"stars","value":10147},"tags":[]},{"id":"deepseek-ai/DeepSpec","name":"DeepSpec","url":"https://github.com/deepseek-ai/DeepSpec","category":"로컬 LLM·모델","lang":"Python","desc":"스펙큘러티브 디코딩 알고리즘 학습·평가용 풀스택 코드베이스","metric":{"name":"stars","value":6696},"tags":[]},{"id":"elder-plinius/T3MP3ST","name":"T3MP3ST","url":"https://github.com/elder-plinius/T3MP3ST","category":"기타·보안","lang":"TypeScript","desc":"멀티에이전트 공격보안(레드팀) 메타 하네스","metric":{"name":"stars","value":4967},"tags":[]},{"id":"oso95/scroll-world","name":"scroll-world","url":"https://github.com/oso95/scroll-world","category":"웹·앱 제품","lang":"JavaScript","desc":"어떤 브랜드든 스크롤 가능한 3D 월드로 변환하는 스킬","metric":{"name":"stars","value":3716},"tags":[]},{"id":"baairon/torlink","name":"torlink","url":"https://github.com/baairon/torlink","category":"웹·앱 제품","lang":"TypeScript","desc":"터미널에서 바로 쓰는 제로설정 토렌트 검색·다운로더","metric":{"name":"stars","value":3683},"tags":[]},{"id":"oomol-lab/open-connector","name":"open-connector","url":"https://github.com/oomol-lab/open-connector","category":"AI 에이전트·코딩도구","lang":"TypeScript","desc":"1000+ SaaS를 AI 에이전트에 연결하는 오픈소스 인증 게이트웨이 (SDK·CLI·MCP·HTTP·OpenAPI)","metric":{"name":"stars","value":2975},"tags":[]},{"id":"bozhouDev/codex-orange-book","name":"codex-orange-book","url":"https://github.com/bozhouDev/codex-orange-book","category":"AI 에이전트·코딩도구","lang":"HTML","desc":"설치부터 실전까지 Codex 사용 가이드(비공식, PDF 포함)","metric":{"name":"stars","value":2903},"tags":[]},{"id":"davidondrej/skills","name":"skills","url":"https://github.com/davidondrej/skills","category":"AI 에이전트·코딩도구","lang":"Shell","desc":"David Ondrej의 개인 에이전트 스킬 모음","metric":{"name":"stars","value":2601},"tags":[]},{"id":"synthetic-sciences/openscience","name":"openscience","url":"https://github.com/synthetic-sciences/openscience","category":"웹·앱 제품","lang":"Python","desc":"과학 연구용 오픈소스 AI 워크벤치","metric":{"name":"stars","value":2410},"tags":[]}],"insights":["AI 코딩 에이전트·스킬이 흐름의 중심","로컬 LLM 추론 지속 인기","AI 에이전트를 외부 서비스에 연결하는 인프라 부상"],"opportunities":["'스킬 마켓' 흐름 타기 — 특정 도메인(기획서 자동화, 카카오톡 정리)용 에이전트 스킬을 패키징","SaaS 연결 게이트웨이 응용 — open-connector 위에 1인 창업가용 업무 자동화 커넥터 묶음","로컬 실행 = 프라이버시 세일즈 포인트 — 데이터가 밖으로 안 나가는 개인 비서/문서 도구"],"report_ref":"digests/github_digest_2026-07-19.md"},{"schema_version":"1.0","source":"github","type":"weekly-digest","date":"2026-07-20","generated_by":"claude-cowork","summary":"지난 조사(7/19)와 비교해도 AI 코딩 에이전트 상위권은 그대로 유지된다(grok-build·colibri·openwiki 여전히 1~3위). 그 아래로는 에이전트 실행을 되감기·복제·롤백할 수 있게 만드는 '메타 에이전트 인프라'(shepherd)와, Slack·GitHub에서 @태그로 에이전트를 호출해 스레드로 결과를 돌려주는 라우팅 도구(opentag)가 새로 눈에 띈다. 로컬 LLM 실행 가이드류 수요도 꾸준하다.","items":[{"id":"xai-org/grok-build","name":"grok-build","url":"https://github.com/xai-org/grok-build","category":"AI 에이전트·코딩도구","lang":"Rust","desc":"xAI의 코딩 에이전트 하네스 + 풀스크린 인터랙티브 TUI (지난 조사 대비 순위 유지)","metric":{"name":"stars","value":19810},"tags":[]},{"id":"langchain-ai/openwiki","name":"openwiki","url":"https://github.com/langchain-ai/openwiki","category":"AI 에이전트·코딩도구","lang":"TypeScript","desc":"코드베이스용 에이전트 문서를 자동 생성·유지하는 CLI","metric":{"name":"stars","value":12399},"tags":[]},{"id":"oomol-lab/open-connector","name":"open-connector","url":"https://github.com/oomol-lab/open-connector","category":"AI 에이전트·코딩도구","lang":"TypeScript","desc":"1000+ SaaS를 AI 에이전트에 연결하는 오픈소스 인증 게이트웨이","metric":{"name":"stars","value":2985},"tags":[]},{"id":"shepherd-agents/shepherd","name":"shepherd","url":"https://github.com/shepherd-agents/shepherd","category":"AI 에이전트·코딩도구","lang":"Python","desc":"에이전트 실행을 Git처럼 되감기·포크·리플레이 가능한 트레이스로 기록하는 런타임 (신규 진입)","metric":{"name":"stars","value":1490},"tags":[]},{"id":"amplifthq/opentag","name":"opentag","url":"https://github.com/amplifthq/opentag","category":"AI 에이전트·코딩도구","lang":"TypeScript","desc":"Slack·GitHub에서 @태그로 요청을 Codex/Claude Code에 라우팅하고 스레드로 결과 반환 (신규 진입)","metric":{"name":"stars","value":1365},"tags":[]},{"id":"nagisanzenin/engram","name":"engram","url":"https://github.com/nagisanzenin/engram","category":"AI 에이전트·코딩도구","lang":"Python","desc":"Claude Code용 근거 기반 학습 엔진 — 자유회상 검증·간격반복 스케줄링 (신규 진입)","metric":{"name":"stars","value":1012},"tags":[]},{"id":"JustVugg/colibri","name":"colibri","url":"https://github.com/JustVugg/colibri","category":"로컬 LLM·모델","lang":"C","desc":"25GB RAM 소비자 PC에서 744B MoE 모델 구동, 순수 C·의존성 0","metric":{"name":"stars","value":16335},"tags":[]},{"id":"deepseek-ai/DeepSpec","name":"DeepSpec","url":"https://github.com/deepseek-ai/DeepSpec","category":"로컬 LLM·모델","lang":"Python","desc":"스펙큘러티브 디코딩 알고리즘 학습·평가용 풀스택 코드베이스","metric":{"name":"stars","value":6696},"tags":[]},{"id":"jamesob/local-llm","name":"local-llm","url":"https://github.com/jamesob/local-llm","category":"로컬 LLM·모델","lang":"Shell","desc":"로컬에서 LLM을 돌리는 노하우를 정리한 실전 가이드 (신규 진입)","metric":{"name":"stars","value":1565},"tags":[]},{"id":"oso95/scroll-world","name":"scroll-world","url":"https://github.com/oso95/scroll-world","category":"웹·앱 제품","lang":"JavaScript","desc":"어떤 브랜드든 스크롤 가능한 3D 월드로 변환하는 스킬","metric":{"name":"stars","value":3740},"tags":[]},{"id":"synthetic-sciences/openscience","name":"openscience","url":"https://github.com/synthetic-sciences/openscience","category":"웹·앱 제품","lang":"TypeScript","desc":"과학 연구용 오픈소스 AI 워크벤치","metric":{"name":"stars","value":2590},"tags":[]},{"id":"pixel-point/aval","name":"aval","url":"https://github.com/pixel-point/aval","category":"웹·앱 제품","lang":"TypeScript","desc":"상태 머신·프레임 단위 전환을 내장한 웹용 인터랙티브 비디오 포맷 (신규 진입)","metric":{"name":"stars","value":1234},"tags":[]},{"id":"nasa/spacewasm","name":"spacewasm","url":"https://github.com/nasa/spacewasm","category":"기타·보안","lang":"Rust","desc":"비행 인증 기준을 충족하는 WebAssembly 인터프리터 — NASA 공식 저장소 (신규 진입)","metric":{"name":"stars","value":1314},"tags":[]}],"insights":["AI 코딩 에이전트 상위권 순위 유지 (grok-build·colibri·openwiki 1~3위)","에이전트 실행을 되감기·복제·롤백하는 '메타 에이전트 인프라' 부상 (shepherd)","협업툴에서 @태그로 에이전트를 호출하는 라우팅 도구 등장 (opentag)"],"opportunities":["'메타 에이전트 롤백' 구조 차용 — shepherd처럼 에이전트 작업을 되감기/재시도 가능하게 만들면, 카카오톡 파싱·문서 생성 같은 자동화가 실패해도 안전하게 복구되는 구조를 설계할 수 있음","'@태그 라우팅' 호출 방식 — opentag처럼 협업툴에서 키워드로 비서를 부르는 경량 라우터를 만들면, 지금의 대시보드 버튼보다 자연스러운 비서 호출 경로가 될 수 있음","로컬 실행 가이드 콘텐츠화 — jamesob/local-llm류의 '누구나 따라하는 로컬 LLM 세팅'을 1인 창업가 대상 프라이버시 툴 홍보 콘텐츠로 재활용"],"report_ref":"digests/github_digest_2026-07-20.md"}];
+
+/* Assistant-Data envelope 배열 → 이 화면 내부에서 쓰는 {meta,digests[]} 형태로 변환.
+   원본(Assistant-Data/github/archive.json)은 절대 이 화면에서 쓰지 않고, 항상 이 변환을 거친다. */
+function toInternal(envelopes){
+  const digests=[...envelopes].sort((a,b)=>a.date<b.date?1:-1).map(e=>({
+    date:e.date,
+    weekday:new Date(e.date+'T00:00:00').toLocaleDateString('ko-KR',{weekday:'short'}),
+    highlight:e.summary||'',
+    repos:(e.items||[]).map(it=>({name:it.id||it.name,lang:it.lang,stars:(it.metric&&it.metric.value)||0,category:it.category,desc:it.desc})),
+    ideas:e.opportunities||[],
+  }));
+  const categories=[...new Set(digests.flatMap(d=>d.repos.map(r=>r.category)).filter(Boolean))];
+  return {meta:{title:'GitHub 트렌드 아카이브',owner:'Peter',updated:digests[0]?digests[0].date:'',categories},digests};
+}
+
+const LS_KEY="gh_archive_userdata_v1";
+let DATA=toInternal(SEED), AGG=[], userdata=load();
+
+function load(){try{return JSON.parse(localStorage.getItem(LS_KEY))||{fav:{},note:{}};}catch(e){return {fav:{},note:{}};}}
+function save(){localStorage.setItem(LS_KEY,JSON.stringify(userdata));}
+function kfmt(n){return n>=1000?(n/1000).toFixed(1).replace(/\.0$/,'')+'k':''+n;}
+
+/* 저장소를 다이제스트 전체에 걸쳐 집계 */
+function aggregate(){
+  const map={};
+  const digs=[...DATA.digests].sort((a,b)=>a.date<b.date?-1:1);
+  digs.forEach(d=>{(d.repos||[]).forEach(r=>{
+    const k=r.name;
+    if(!map[k]){map[k]={name:k,lang:r.lang,category:r.category,desc:r.desc,first:d.date,last:d.date,firstStars:r.stars,lastStars:r.stars,seen:0,hist:[]};}
+    const m=map[k];
+    m.last=d.date;m.lastStars=r.stars;m.lang=r.lang||m.lang;m.category=r.category||m.category;m.desc=r.desc||m.desc;
+    m.seen++;m.hist.push({date:d.date,stars:r.stars});
+  });});
+  AGG=Object.values(map);
+}
+
+/* ===== 렌더 ===== */
+function renderMeta(){
+  document.getElementById('meta').textContent=`${DATA.digests.length}개 다이제스트 · 갱신 ${DATA.meta.updated||''}`;
+}
+function renderDash(){
+  const favCount=AGG.filter(r=>userdata.fav[r.name]).length;
+  const riseCount=AGG.filter(r=>r.seen>1).length;
+  document.getElementById('s-dig').textContent=DATA.digests.length;
+  document.getElementById('s-repo').textContent=AGG.length;
+  document.getElementById('s-rise').textContent=riseCount;
+  document.getElementById('s-fav').textContent=favCount;
+  // category bars
+  const cats={};AGG.forEach(r=>{cats[r.category]=(cats[r.category]||0)+1;});
+  const max=Math.max(1,...Object.values(cats));
+  document.getElementById('catbars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,n])=>
+    `<div class="bar"><div class="lab">${c}</div><div class="track"><div class="fill" style="width:${n/max*100}%"></div></div><div class="v">${n}</div></div>`).join('');
+  const latest=[...DATA.digests].sort((a,b)=>a.date<b.date?1:-1)[0];
+  document.getElementById('latestideas').innerHTML='<div class="ideas"><ul>'+(latest.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')+'</ul></div>';
+}
+function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+function renderRepos(){
+  const q=(document.getElementById('q').value||'').toLowerCase();
+  const cat=document.getElementById('cat').value;
+  const sort=document.getElementById('sort').value;
+  const onlyfav=document.getElementById('onlyfav').checked;
+  let rows=AGG.filter(r=>{
+    if(cat && r.category!==cat)return false;
+    if(onlyfav && !userdata.fav[r.name])return false;
+    if(q && !(r.name.toLowerCase().includes(q)||(r.desc||'').toLowerCase().includes(q)))return false;
+    return true;
+  });
+  const cmp={stars:(a,b)=>b.lastStars-a.lastStars,name:(a,b)=>a.name.localeCompare(b.name),first:(a,b)=>a.first<b.first?-1:1,seen:(a,b)=>b.seen-a.seen||b.lastStars-a.lastStars};
+  rows.sort(cmp[sort]);
+  const tb=document.getElementById('rrows');
+  tb.innerHTML=rows.map(r=>{
+    const grew=r.lastStars-r.firstStars;
+    const hist=r.seen>1?`<div class="seen">재등장 ${r.seen}회</div>${grew>0?`<div class="rise">▲ +${kfmt(grew)}</div>`:''}`:`<div class="lang">첫 등장</div>`;
+    const note=userdata.note[r.name]||'';
+    return `<tr>
+      <td><button class="fav ${userdata.fav[r.name]?'on':''}" data-fav="${esc(r.name)}">★</button></td>
+      <td><div class="repo"><a href="https://github.com/${esc(r.name)}" target="_blank" rel="noopener">${esc(r.name)}</a></div>
+          <div class="desc">${esc(r.desc)}</div>
+          <button class="readme-btn" data-readme="${esc(r.name)}">📄 README 보기</button>
+          <textarea class="note" data-note="${esc(r.name)}" placeholder="메모…">${esc(note)}</textarea></td>
+      <td><span class="lang">${esc(r.lang||'-')}</span></td>
+      <td><span class="stars">${kfmt(r.lastStars)}★</span></td>
+      <td><span class="chip">${esc(r.category)}</span></td>
+      <td>${hist}<div class="lang">${r.first}</div></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('rempty').classList.toggle('hidden',rows.length>0);
+  bindRows();
+}
+function bindRows(){
+  document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{
+    const k=b.getAttribute('data-fav');userdata.fav[k]=!userdata.fav[k];if(!userdata.fav[k])delete userdata.fav[k];save();b.classList.toggle('on');document.getElementById('s-fav').textContent=AGG.filter(r=>userdata.fav[r.name]).length;});
+  document.querySelectorAll('[data-note]').forEach(t=>t.onchange=()=>{
+    const k=t.getAttribute('data-note');if(t.value.trim())userdata.note[k]=t.value.trim();else delete userdata.note[k];save();});
+  document.querySelectorAll('[data-readme]').forEach(b=>b.onclick=()=>showReadme(b.getAttribute('data-readme')));
+}
+
+/* ===== README 원문 보기 (번역은 브라우저 기능에 맡김) ===== */
+const readmeBack=document.getElementById('readmeBack');
+const readmeCache={};
+async function showReadme(repo){
+  document.getElementById('readmeTitle').textContent=repo;
+  document.getElementById('readmeGithub').href=`https://github.com/${repo}`;
+  const body=document.getElementById('readmeBody');
+  readmeBack.classList.add('show');
+  if(readmeCache[repo]!==undefined){body.textContent=readmeCache[repo];return;}
+  body.textContent='불러오는 중…';
+  try{
+    const res=await fetch(`https://api.github.com/repos/${repo}/readme`,{headers:{Accept:'application/vnd.github.raw'}});
+    if(!res.ok){
+      body.textContent=res.status===404
+        ? 'README를 찾을 수 없어요 (저장소가 비공개이거나 이름이 바뀌었을 수 있어요).'
+        : `불러오지 못했어요 (${res.status}). GitHub API 요청 제한일 수 있어요 — 잠시 후 다시 시도해주세요.`;
+      return;
+    }
+    const text=await res.text()||'(README 내용이 비어있어요.)';
+    readmeCache[repo]=text;
+    body.textContent=text;
+  }catch(e){
+    body.textContent='불러오지 못했어요. 네트워크 연결을 확인해주세요.';
+  }
+}
+readmeBack.addEventListener('click',e=>{if(e.target===readmeBack)closeReadme();});
+document.getElementById('readmeClose').onclick=closeReadme;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeReadme();});
+function closeReadme(){readmeBack.classList.remove('show');}
+document.getElementById('readmeCopy').onclick=async()=>{
+  const btn=document.getElementById('readmeCopy');
+  try{
+    await navigator.clipboard.writeText(document.getElementById('readmeBody').textContent);
+    const orig=btn.textContent;btn.textContent='✅ 복사됨';setTimeout(()=>btn.textContent=orig,1200);
+  }catch(e){alert('복사에 실패했어요. 직접 드래그해서 복사해주세요.');}
+};
+function renderTL(){
+  const digs=[...DATA.digests].sort((a,b)=>a.date<b.date?1:-1);
+  document.getElementById('tlbody').innerHTML=digs.map(d=>{
+    const top=[...(d.repos||[])].sort((a,b)=>b.stars-a.stars).slice(0,6);
+    return `<div class="item"><div class="date">📅 ${d.date} (${d.weekday||''})</div>
+      <div class="hl">${esc(d.highlight)}</div>
+      <ul>${top.map(r=>`<li><b>${esc(r.name)}</b> <span class="lang">(${esc(r.lang||'-')}, ${kfmt(r.stars)}★)</span> — ${esc(r.desc||'')}</li>`).join('')}</ul>
+      <div class="ideas"><b style="font-size:12.5px;color:var(--brand2)">💡 아이디어</b><ul>${(d.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>
+    </div>`;
+  }).join('')||'<div class="empty">다이제스트가 없습니다.</div>';
+}
+function renderFav(){
+  const favs=AGG.filter(r=>userdata.fav[r.name]).sort((a,b)=>b.lastStars-a.lastStars);
+  const el=document.getElementById('favbody');
+  if(!favs.length){el.innerHTML='<div class="empty">아직 즐겨찾기한 저장소가 없어요. 저장소 탭에서 ★를 눌러 추가하세요.</div>';return;}
+  el.innerHTML='<table><tbody>'+favs.map(r=>{
+    const note=userdata.note[r.name]||'';
+    return `<tr><td><button class="fav on" data-fav="${esc(r.name)}">★</button></td>
+      <td><div class="repo"><a href="https://github.com/${esc(r.name)}" target="_blank" rel="noopener">${esc(r.name)}</a></div>
+      <div class="desc">${esc(r.desc)}</div>
+      <button class="readme-btn" data-readme="${esc(r.name)}">📄 README 보기</button>
+      <textarea class="note" data-note="${esc(r.name)}" placeholder="메모…">${esc(note)}</textarea></td>
+      <td><span class="stars">${kfmt(r.lastStars)}★</span></td></tr>`;
+  }).join('')+'</tbody></table>';
+  bindRows();
+}
+
+function refresh(){aggregate();renderMeta();fillCats();renderDash();renderRepos();renderTL();renderFav();}
+function fillCats(){
+  const sel=document.getElementById('cat');const cur=sel.value;
+  const cats=[...new Set(AGG.map(r=>r.category))];
+  sel.innerHTML='<option value="">전체 주제</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join('');
+  sel.value=cur;
+}
+
+/* 탭 전환 */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  ['dash','repos','tl','fav'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById(t.dataset.t).classList.remove('hidden');
+  if(t.dataset.t==='fav')renderFav();
+});
+['q','cat','sort','onlyfav'].forEach(id=>document.getElementById(id).addEventListener('input',renderRepos));
+document.querySelectorAll('th[data-s]').forEach(th=>th.onclick=()=>{document.getElementById('sort').value=th.dataset.s;renderRepos();});
+
+/* 파일 로드 — Assistant-Data의 envelope 배열(정식) 또는 예전 {meta,digests} 형식(레거시) 둘 다 허용 */
+function loadJSON(txt){
+  try{
+    const j=JSON.parse(txt);
+    if(Array.isArray(j)){ DATA=toInternal(j); }
+    else if(j.digests){ DATA=j; }
+    else throw 0;
+    refresh();
+  }catch(e){alert('archive.json 형식이 아니에요 (Assistant-Data/github/archive.json의 envelope 배열을 불러와주세요).');}
+}
+document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>loadJSON(rd.result);rd.readAsText(f);});
+const body=document.body;
+['dragover','dragenter'].forEach(ev=>body.addEventListener(ev,e=>{e.preventDefault();body.classList.add('hover');}));
+['dragleave','drop'].forEach(ev=>body.addEventListener(ev,e=>{e.preventDefault();body.classList.remove('hover');}));
+body.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>loadJSON(rd.result);rd.readAsText(f);});
+
+refresh();
+</script>
+</body>
+</html>
